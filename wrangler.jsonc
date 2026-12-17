@@ -1,5 +1,5 @@
 {
-  "name":"kitchen-ledger-sync",
+  "name":"kitchen-checklist",
   "main":"worker.mjs",
   "compatibility_date":"2025-05-01",
   "workers_dev":true,

@@ -76,7 +76,7 @@ label{font-size:11px;color:var(--muted)}
 .modal{border-radius:3px;border-top:4px solid var(--red);max-height:94dvh;overflow:auto}
 .field input,.submit{border-radius:2px;font-size:16px}
 @media(max-width:360px){.section-meta{font-size:10px}.section-title{font-size:13px}.section-head{padding:6px 3px}.filter{font-size:12px}.item{font-size:13px}}
-</style>
+#cloud{background:#f3f6fa;color:#314965;font-size:13px;line-height:1.8}#cloud summary{cursor:pointer;padding:8px 10px;font-weight:bold}#cloudStatus{float:right;color:#913622}#cloud label{display:block;margin:9px 0}#cloud input:not([type=checkbox]){display:block;width:100%;padding:8px;font-size:16px}#cloud button{background:#284967;color:white;padding:8px;margin:3px 0}#cloud #connect{background:#a41918}</style>
 </head>
 <body>
 <main class="app">
@@ -94,6 +94,18 @@ label{font-size:11px;color:var(--muted)}
   <nav><a href="#report">预算执行</a><a href="#ledger">采购台账</a><a href="#help">填报说明</a></nav>
 <div class="content">
 <div class="crumb"><span id="saveState" role="status" style="float:right;color:#316744"></span>首页 › 物资采购 › 预算登记</div>
+<details id="cloud">
+<summary>跨设备同步　<span id="cloudStatus" role="status">仅本机</span></summary>
+<div style="padding:12px">
+仅首次需由一人<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/zunranmeng-byte/kitchen-checklist" target="_blank" rel="noopener noreferrer">部署 Cloudflare 服务</a>。在部署页将 SYNC_KEY 设为随机生成的 32 位字母数字。每台设备填写相同的服务地址和密钥。持有两者即可读写清单，请勿公开。
+<label>自己的 Worker 地址<input type="url" id="endpoint" placeholder="https://…workers.dev" autocapitalize="none"></label>
+<label>同步密钥<input id="secret" type="password" autocomplete="off" placeholder="24–128 位字母、数字、下划线或短横线"></label>
+<label><input id="keepKey" type="checkbox"> 在此受信任浏览器记住密钥（本地明文）</label><br>
+<button id="connect">连接同步</button> <button id="off">断开并忘记密钥</button>
+<p id="cloudNote">首次连接空库时会询问是否上传本机清单。</p>
+<div id="resolve" hidden><button id="pull">采用云端</button> <button id="push">采用本机</button></div>
+<button id="backup">导出本机备份</button>
+</div></details>
 <div class="heading" id="report"><h2>预算执行情况</h2><span>金额单位：元</span></div>
 <section class="summary" aria-label="预算概览">
     <div class="stat"><div class="stat-label">采购预算</div><div class="stat-value" id="plannedTotal">¥950</div></div>
@@ -115,7 +127,7 @@ label{font-size:11px;color:var(--muted)}
 
   <div id="list"></div>
 </div>
-<footer class="footer-note" id="help"><strong>填报说明</strong><br>勾选首列确认已采购，点击物资名称或金额即可修改，输入时自动保存。<br>预算执行率及余额按 1,000 元核算。<br>记录仅保存在当前浏览器，清除网页数据将丢失记录。<br><br>主办单位　一帆家厨房物资采购专项工作组</footer>
+<footer class="footer-note" id="help"><strong>填报说明</strong><br>勾选首列确认已采购，点击物资名称或金额即可修改，输入时自动保存。<br>预算执行率及余额按 1,000 元核算。<br>默认本机保存。启用跨设备同步后，请确认显示“已同步”再关闭网页。<br><br>主办单位　一帆家厨房物资采购专项工作组</footer>
 </main>
 
 <div class="modal-backdrop" id="modalBackdrop">
@@ -153,7 +165,7 @@ function loadItems(){
     const saved = localStorage.getItem(STORAGE_KEY);
     if(saved){ const parsed=JSON.parse(saved); if(Array.isArray(parsed)) return parsed; }
   }catch(e){showSaveState(false); }
-  return initialItems;
+  return initialItems.map(i=>({...i}));
 }
 function showSaveState(ok){
   const state=document.getElementById("saveState");
@@ -164,7 +176,7 @@ function showSaveState(ok){
 function save(){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(items));}
   catch(e){showSaveState(false);return false;}
-  showSaveState(true);return true;
+  showSaveState(true);changed();return true;
 }
 function money(n){ return "¥"+Number(n||0).toLocaleString("zh-CN",{maximumFractionDigits:2}); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -289,6 +301,102 @@ document.getElementById("addForm").addEventListener("submit",e=>{
   if(save())toast("条目已添加");currentFilter="all";render();closeModal();
 });
 render();
+const el=id=>document.getElementById(id), configKey=STORAGE_KEY+'-sync2';
+let config={},busy=false,timer,conflict=null,epoch=0;
+const statusText=(s,n='')=>{el('cloudStatus').textContent=s;el('cloudNote').textContent=n};
+function remember(){
+ const {key,...rest}=config;
+ localStorage.setItem(configKey,JSON.stringify(config.keep?config:rest));
+}
+function changed(){
+ if(!config.key)return;
+ if(conflict)return;
+ statusText('待上传');
+ clearTimeout(timer);timer=setTimeout(sync,1200);
+}
+function valid(list){
+ return Array.isArray(list)&&list.every(i=>i&&typeof i.id==='string'&&typeof i.name==='string'&&typeof i.category==='string'&&typeof i.done==='boolean'&&Number.isFinite(i.budget)&&(i.actual===''||Number.isFinite(i.actual)));
+}
+async function exchange(method,body){
+ const ac=new AbortController(),limit=setTimeout(()=>ac.abort(),15000);
+ try{
+ const r=await fetch(config.url,{method,redirect:'error',signal:ac.signal,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},body});
+ if(!r.ok&&r.status!==409)throw Error(r.status===403?'密钥错误':r.status===503?'服务端密钥未设置或格式有误':'服务返回 '+r.status);
+ const v=await r.json();
+ if(!Number.isSafeInteger(v.rev)||!(v.rev===0&&v.items===null||valid(v.items)))throw Error('数据格式异常');
+ return v;
+ }finally{clearTimeout(limit)}
+}
+function accept(v,replace){
+ const base=JSON.stringify(v.items);
+ if(replace){
+  localStorage.setItem(STORAGE_KEY,base);
+  items=v.items;render();showSaveState(true);
+ }
+ config.base=base;config.rev=v.rev;remember();
+ conflict=null;el('resolve').hidden=true;
+ if(JSON.stringify(items)===base)statusText('已同步','云端版本 '+v.rev+' · 在线时每 15 秒检查更新');
+ else changed();
+}
+function decide(v){
+ conflict=v;el('resolve').hidden=false;el('cloud').open=true;
+ statusText('待选择','云端 '+v.items.length+' 项，本机 '+items.length+' 项。两份清单不同，已暂停自动覆盖。建议先导出备份。');
+}
+async function sync(){
+ if(busy||!config.key||conflict)return;
+ const turn=epoch;
+ busy=true;
+ try{
+ const v=await exchange('GET');
+ if(turn!==epoch)return;
+ const local=JSON.stringify(items), remote=JSON.stringify(v.items);
+ if(local===remote)return accept(v,false);
+ if(!v.rev){
+  if(!confirm('云端暂无记录。将本机清单上传到当前服务并启用自动同步？'))return disconnect();
+ }else if(remote!==config.base){
+  if(document.activeElement?.closest?.('.item'))return;
+  if(local===config.base||(!config.base&&local===JSON.stringify(initialItems)))return accept(v,true);
+  return decide(v);
+ }
+ const sent=JSON.parse(local);
+ const result=await exchange('PUT',JSON.stringify({rev:v.rev,items:sent}));
+ if(turn!==epoch)return;
+ if(JSON.stringify(result.items)!==local)return decide(result);
+ accept(result,false);
+ }catch(e){if(turn===epoch)statusText('同步失败，稍后重试',e.message+'。请核对地址、网络及密钥。')}
+ finally{busy=false}
+}
+function disconnect(){
+ epoch++;clearTimeout(timer);config={};conflict=null;
+ el('resolve').hidden=true;el('secret').value='';el('keepKey').checked=false;
+ localStorage.removeItem(configKey);statusText('仅本机','本机清单和云端记录均保留。');
+}
+el('off').onclick=disconnect;
+el('connect').onclick=()=>{
+ if(busy)return;
+ const url=el('endpoint').value.trim().replace(/\/$/,'').toLowerCase(),key=el('secret').value.trim();
+ if(!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(url)||!/^[-A-Za-z0-9_]{24,128}$/.test(key))return toast('请核对服务地址和密钥格式');
+ if(url!==config.url)config={url};
+ config.key=key;config.keep=el('keepKey').checked;conflict=null;
+ el('resolve').hidden=true;el('secret').value='';
+ try{remember()}catch{disconnect();return}
+ statusText('连接中');sync();
+};
+el('pull').onclick=()=>{if(conflict&&confirm('用云端清单替换本机全部记录？'))accept(conflict,true)};
+el('push').onclick=()=>{
+ if(conflict&&confirm('用本机清单替换云端全部记录？')){
+ config.base=JSON.stringify(conflict.items);conflict=null;el('resolve').hidden=true;sync();
+ }};
+el('backup').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='kitchen-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+};
+try{config=JSON.parse(localStorage.getItem(configKey)||'{}');
+ if(config.url){el('endpoint').value=config.url;el('keepKey').checked=!!config.keep;
+ if(config.key){statusText('连接中');sync()}else statusText('未连接','请重新填写同步密钥。')}
+}catch{config={}}
+setInterval(()=>{if(!document.hidden)sync()},15000);
+window.addEventListener('online',sync);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 </script>
 </body>
 </html>

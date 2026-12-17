@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a11010">
+<title>一帆家厨房物资采购预算登记系统</title>
+<style>
+ :root{--red:#ac1818;--ink:#222f42;--line:#d5dce5;--muted:#54657b;--green:#a41918}
+*{box-sizing:border-box}
+body{margin:0;background:#eff2f6;color:var(--ink);font:14px/1.5 "Microsoft YaHei","PingFang SC",sans-serif}
+button,input{font:inherit;color:inherit;cursor:pointer;min-width:0}
+button{border:0;background:none}
+.app{max-width:960px;margin:auto;background:white;min-height:100vh;box-shadow:0 0 24px #193d6110}
+.utility,.heading,.section-head,.progress-meta,.actions,.section-head-right{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.utility{background:#fff8ed;color:#78452d;font-size:12px;padding:7px 4%;border-top:3px solid #ab1717;border-bottom:1px solid #ebd6b4}
+.top{text-align:center;background:linear-gradient(#fffdf8,#fce8cc);position:relative;isolation:isolate;padding:clamp(24px,5vw,44px) 0}
+.top svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.eyebrow{color:#853726;font-size:clamp(12px,3vw,17px);letter-spacing:.14em;font-weight:bold}
+.eyebrow:before,.eyebrow:after{content:"";display:inline-block;width:7%;height:1px;background:#c38e59;vertical-align:middle;margin:0 10px}
+h1{font:bold clamp(17px,5.8vw,42px)/1.5 STZhongsong,SimSun,"Songti SC",serif;color:#ac1010;margin:6px 0 0;text-shadow:0 1px white}
+nav{display:flex;background:linear-gradient(#bf2423,#a11010);border-bottom:3px solid #d7a353}
+nav a{flex:1;text-align:center;font-weight:bold;color:white;text-decoration:none;line-height:43px;border-right:1px solid #ffffff36;letter-spacing:.07em}
+nav a:hover,nav a:focus{background:#880808}
+.content{padding:0 clamp(10px,3vw,32px) 18px}
+.crumb{font-size:12px;color:#617083;padding:12px 0;border-bottom:1px solid #e3e8ed}
+.heading,.actions{border-bottom:2px solid #ad1918;margin:14px 0 10px;min-height:36px}
+h2{font-size:17px;margin:0;color:var(--red);line-height:1.2}
+h2:before{content:"";display:inline-block;height:16px;width:4px;background:currentColor;margin-right:8px;vertical-align:-2px}
+.heading span,.progress-meta,.section-meta{font-size:12px;color:var(--muted)}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);text-align:center}
+.stat+.stat{border-left:1px solid var(--line)}
+.stat-label{background:#f1f5fa;color:#374f70;padding:7px;font-size:13px;border-bottom:1px solid var(--line)}
+.stat-value{font:bold clamp(16px,4.6vw,24px)/1.4 Arial,sans-serif;padding:10px 1px;overflow-wrap:anywhere}
+#spentTotal{color:var(--red)}
+.progress-wrap{padding:10px 0}
+.track{background:#eee;height:6px;margin-top:7px}
+.bar{height:100%;background:var(--red)}
+.filters{display:flex}
+.filter{font-size:13px;padding:8px clamp(6px,2vw,18px);background:#f2f4f7;color:#445267}
+.filter.active,.category-add{background:var(--red);color:white}
+.section{border:1px solid var(--line);margin-bottom:15px}
+.section-head{padding:8px;background:#f1f5fa;flex-wrap:wrap}
+.section-title{font-weight:bold;color:#203e64;overflow-wrap:anywhere}
+.category-add{padding:6px 9px;font-size:13px;border-radius:2px}
+.item,.columns{display:grid;grid-template-columns:12% 1fr 20% 22% 13%;align-items:center;text-align:center;border-top:1px solid var(--line)}
+.columns{font-size:12px;color:#46566b;padding:7px 0}
+.item{min-height:55px;font-size:14px}
+.item:nth-child(even){background:#fafbfd}
+.item-name{font:inherit;font-size:16px;line-height:1.35;color:inherit;width:96%;min-width:0;resize:none;field-sizing:content;overflow-wrap:anywhere;padding:5px 2px;margin:4px 0;background:transparent;border:1px solid transparent;border-bottom:1px dashed #b8c3cf;border-radius:2px}
+.item .item-name:focus{outline:1px solid #ac1818;background:white;text-decoration:none;color:var(--ink)}
+.done .item-name{color:#68798a;text-decoration:line-through}
+.check{width:20px;height:20px;margin:auto;accent-color:var(--red)}
+.item input[type=number]{width:92%;margin:auto;appearance:textfield;text-align:center;border:1px solid #cbd4df;background:white;padding:7px 0;border-radius:2px;font-size:16px}
+.item input.budget{background:transparent;border-color:transparent;border-bottom:1px dashed #b8c3cf;color:#4e5d70}
+.item input::-webkit-inner-spin-button{appearance:none}
+.delete{font-size:12px;color:#9d2721;min-height:42px;padding:0}
+.empty{text-align:center;padding:25px}
+.footer-note{text-align:center;border-top:2px solid #aa1919;padding:16px 8px 24px;margin:0;background:#f5f6f8;color:#576578;font-size:12px;line-height:1.9}
+.footer-note strong{color:#273951;font-size:14px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(20,30,24,.38);display:none;align-items:flex-end;justify-content:center;padding:12px;z-index:10}
+.modal-backdrop.show{display:flex}
+.modal{width:min(100%,520px);background:#fff;border-radius:20px;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 18px 60px #0002}
+.modal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.modal h2{font-size:18px;margin:0}
+.close{border:0;background:#f1f3ef;border-radius:50%;width:30px;height:30px;font-size:18px;color:#68736a}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field.full{grid-column:1/-1}
+label{font-size:11px;color:var(--muted)}
+.field input,.field select{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 10px;background:#fbfcf9;outline:none;font-size:14px;color:var(--ink)}
+.field input:focus,.field select:focus{border-color:#8ba795;background:#fff}
+.submit{width:100%;border:0;border-radius:11px;background:var(--green);color:#fff;padding:13px;font-weight:750;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);background:#263d32;color:white;padding:9px 14px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;transition:.2s;z-index:20;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{border-radius:3px;border-top:4px solid var(--red);max-height:94dvh;overflow:auto}
+.field input,.submit{border-radius:2px;font-size:16px}
+@media(max-width:360px){.section-meta{font-size:10px}.section-title{font-size:13px}.section-head{padding:6px 3px}.filter{font-size:12px}.item{font-size:13px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="utility"><span>一帆家综合事务平台</span><time id="today"></time></div>
+<header class="top">
+<svg viewBox="0 0 900 160" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#ebc490" opacity=".4" d="M0 49L49 83 93 73 156 112 210 101 296 130 388 119 465 138 562 115 624 124 728 78 754 86 833 36 900 70V160H0Z"/>
+<path fill="#d99855" opacity=".25" d="M0 98L66 79 167 127 201 118 332 151 473 138 555 148 703 104 753 117 846 71 900 87V160H0Z"/>
+<path fill="#cc763c" opacity=".23" d="M0 101Q120 152 390 160H900V103Q750 160 363 157Q120 142 0 101"/>
+<path fill="none" stroke="#cf903a" d="M0 118Q210 177 510 152T900 123"/></svg>
+    <div class="eyebrow">一帆家厨房物资采购专项工作组</div>
+    <h1>一帆家厨房物资采购预算登记系统</h1>
+  </header>
+
+  <nav><a href="#report">预算执行</a><a href="#ledger">采购台账</a><a href="#help">填报说明</a></nav>
+<div class="content">
+<div class="crumb"><span id="saveState" role="status" style="float:right;color:#316744"></span>首页 › 物资采购 › 预算登记</div>
+<div class="heading" id="report"><h2>预算执行情况</h2><span>金额单位：元</span></div>
+<section class="summary" aria-label="预算概览">
+    <div class="stat"><div class="stat-label">采购预算</div><div class="stat-value" id="plannedTotal">¥950</div></div>
+    <div class="stat"><div class="stat-label">实际支出</div><div class="stat-value" id="spentTotal">¥0</div></div>
+    <div class="stat"><div class="stat-label">预算余额</div><div class="stat-value" id="remaining">¥1,000</div></div>
+  </section>
+  <div class="progress-wrap">
+    <div class="progress-meta"><span id="progressText">预算执行率 0%</span><span id="countText">0 项已购 · 0 项待购</span></div>
+    <div class="track"><div class="bar" id="progressBar"></div></div>
+  </div>
+
+  <div class="actions" id="ledger"><h2>采购登记台账</h2>
+    <div class="filters" role="tablist" aria-label="筛选条目">
+      <button class="filter active" data-filter="all">全部</button>
+      <button class="filter" data-filter="todo">待采购</button>
+      <button class="filter" data-filter="done">已采购</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+<footer class="footer-note" id="help"><strong>填报说明</strong><br>勾选首列确认已采购，点击物资名称或金额即可修改，输入时自动保存。<br>预算执行率及余额按 1,000 元核算。<br>记录仅保存在当前浏览器，清除网页数据将丢失记录。<br><br>主办单位　一帆家厨房物资采购专项工作组</footer>
+</main>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-top"><h2 id="modalTitle">新增采购登记</h2><button class="close" id="closeModal" aria-label="关闭">×</button></div>
+    <form id="addForm">
+      <div class="form-grid">
+        <div class="field full"><label for="newName">物品名称</label><input id="newName" required maxlength="40" placeholder="例如：厨房电子秤"></div>
+        <div class="field full"><label for="newCategory">所属分类</label><input id="newCategory" list="categoryOptions" required value="其他" placeholder="输入或选择分类"><datalist id="categoryOptions"></datalist></div>
+        <div class="field"><label for="newBudget">预计预算（元）</label><input id="newBudget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div class="field"><label for="newActual">实际支出（元）</label><input id="newActual" type="number" min="0" step="0.01" inputmode="decimal" placeholder="尚未购买"></div>
+      </div>
+      <button class="submit" type="submit">保存登记</button>
+    </form>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+document.getElementById('today').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+const LIMIT = 1000;
+const STORAGE_KEY = "minimal-kitchen-checklist-v1";
+const initialItems = [
+  ["熟铁炒锅（带盖）","锅具及电器",100],["不锈钢汤锅 3～4L","锅具及电器",60],["不粘平底锅 24cm","锅具及电器",60],["电饭煲 2～3L","锅具及电器",130],
+  ["中式菜刀","刀具及工具",60],["生熟分用砧板 × 2","刀具及工具",50],["厨房剪刀","刀具及工具",15],["削皮器","刀具及工具",5],["锅铲 × 2","刀具及工具",20],["汤勺","刀具及工具",10],["食品夹","刀具及工具",10],["洗菜沥水篮","刀具及工具",15],["不锈钢料理盆 × 2","刀具及工具",20],["厨房电子秤","刀具及工具",15],
+  ["米饭碗 × 4","餐具",20],["大面碗 × 2","餐具",20],["菜盘 × 4","餐具",30],["筷子 × 6双","餐具",10],["勺子 × 4","餐具",10],["玻璃杯 × 2","餐具",10],
+  ["食用油","调味品",20],["食盐","调味品",3],["白糖","调味品",5],["生抽","调味品",10],["老抽","调味品",8],["陈醋／香醋","调味品",8],["蚝油","调味品",8],["料酒","调味品",6],["花椒、干辣椒、八角","调味品",15],["胡椒粉","调味品",6],["豆瓣酱","调味品",6],["玉米淀粉","调味品",5],["普通面粉","调味品",10],["鸡精／味精","调味品",5],["番茄酱／黄豆酱","调味品",5],
+  ["玻璃保鲜盒 × 3","收纳清洁及安全",30],["碗碟沥水架","收纳清洁及安全",20],["垃圾桶及垃圾袋","收纳清洁及安全",20],["洗洁精","收纳清洁及安全",10],["洗碗海绵、清洁刷","收纳清洁及安全",10],["厨房抹布 × 3","收纳清洁及安全",10],["厨房纸巾","收纳清洁及安全",10],["隔热手套","收纳清洁及安全",10],["灭火毯","收纳清洁及安全",30],["保鲜膜","收纳清洁及安全",10]
+].map((x,i)=>({id:"seed-"+i,name:x[0],category:x[1],budget:x[2],actual:"",done:false}));
+
+let items = loadItems();
+let currentFilter = "all";
+function loadItems(){
+  try{
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if(saved){ const parsed=JSON.parse(saved); if(Array.isArray(parsed)) return parsed; }
+  }catch(e){showSaveState(false); }
+  return initialItems;
+}
+function showSaveState(ok){
+  const state=document.getElementById("saveState");
+  state.style.color=ok?"#316744":"#ac1818";
+  state.textContent=ok?"已自动保存至本机":"本地存储失败";
+  if(!ok) toast("无法保存，请勿关闭页面，请检查浏览器存储权限");
+}
+function save(){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(items));}
+  catch(e){showSaveState(false);return false;}
+  showSaveState(true);return true;
+}
+function money(n){ return "¥"+Number(n||0).toLocaleString("zh-CN",{maximumFractionDigits:2}); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function totals(){
+  const planned=items.reduce((s,x)=>s+(Number(x.budget)||0),0);
+  const spent=items.reduce((s,x)=>s+(x.actual===""?0:(Number(x.actual)||0)),0);
+  const done=items.filter(x=>x.done).length;
+  return {planned,spent,done,todo:items.length-done};
+}
+function summary(){
+  const t=totals();
+  document.getElementById("plannedTotal").textContent=money(t.planned);
+  document.getElementById("spentTotal").textContent=money(t.spent);
+  const remain=LIMIT-t.spent;
+  const remEl=document.getElementById("remaining");
+  remEl.textContent=(remain<0?"−":"")+money(Math.abs(remain));
+  remEl.style.color=remain<0?"var(--red)":"var(--ink)";
+  const pct=Math.max(0,t.spent/LIMIT*100);
+  document.getElementById("progressText").textContent="预算执行率 "+Math.round(pct)+"%";
+  document.getElementById("countText").textContent=t.done+" 项已购 · "+t.todo+" 项待购";
+  document.getElementById("progressBar").style.width=Math.min(100,pct)+"%";
+  document.getElementById("progressBar").style.background=remain<0?"var(--red)":"var(--green)";
+}
+function render(){
+  summary();
+  document.querySelectorAll(".filter").forEach(b=>b.classList.toggle("active",b.dataset.filter===currentFilter));
+
+  const cats=[...new Set([...initialItems,...items].map(x=>x.category||"其他"))];
+  const root=document.getElementById("list");
+  let html="";
+  cats.forEach(cat=>{
+    const group=items.filter(x=>(x.category||"其他")===cat && (currentFilter==="all" || (currentFilter==="done"?x.done:!x.done)));
+    if(!group.length && currentFilter!=="all") return;
+    const allInCat=items.filter(x=>(x.category||"其他")===cat);
+    const subtotal=allInCat.reduce((s,x)=>s+(Number(x.budget)||0),0);
+    const bought=allInCat.filter(x=>x.done).length;
+    html+=`<section class="section"><div class="section-head"><div class="section-title">${esc(cat)}</div><div class="section-head-right"><div class="section-meta">${bought}/${allInCat.length} 已购 · 预算 ${money(subtotal)}</div><button class="category-add" type="button" data-category="${esc(cat)}">＋ 添加</button></div></div><div class="columns"><span>已购</span><span>物资名称</span><span>预算</span><span>实付</span><span>操作</span></div>`;
+    group.forEach(x=>{
+      html+=`<div class="item ${x.done?"done":""}" data-id="${esc(x.id)}">
+        <input class="check" type="checkbox" aria-label="标记已购买" ${x.done?"checked":""} data-action="toggle">
+        <textarea class="item-name" rows="2" aria-label="物资名称" maxlength="40" data-action="name" enterkeyhint="done">${esc(x.name)}</textarea><input class="budget" aria-label="预计预算" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(x.budget??0)}" data-action="budget">
+        <input class="actual" aria-label="实际支出" type="number" min="0" step="0.01" inputmode="decimal" placeholder="—" value="${esc(x.actual??"")}" data-action="actual">
+        <button class="delete" aria-label="删除条目" title="删除" data-action="delete">删除</button>
+      </div>`;
+    });
+    html+="</section>";
+  });
+  if(!html) html='<div class="section empty">这里暂时没有条目</div>';
+  root.innerHTML=html;
+  document.getElementById("categoryOptions").innerHTML=cats.map(c=>`<option value="${esc(c)}"></option>`).join("");
+}
+function toast(msg){
+  const el=document.getElementById("toast");el.textContent=msg;el.classList.add("show");
+  clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),1800);
+}
+document.getElementById("list").addEventListener("keydown",e=>{
+  if(e.target.dataset.action==="name" && e.key==="Enter" && !e.isComposing && e.keyCode!==229){
+    e.preventDefault();
+    e.target.blur();
+  }
+});
+const ledger=document.getElementById("list");
+ledger.addEventListener("focusin",e=>{
+  if(e.target.dataset.action==="name") e.target.dataset.original=e.target.value;
+});
+function recordEdit(e){
+  const field=e.target, action=field.dataset.action;
+  if(!action || e.isComposing)return;
+  const row=field.closest(".item");
+  if(!row)return;
+  const item=items.find(x=>String(x.id)===row.dataset.id);
+  if(!item)return;
+  const commit=e.type==="change";
+  if(action==="toggle"){
+    if(commit){item.done=field.checked;save();render();}
+    return;
+  }
+  if(action==="name"){
+    const value=field.value.replace(/[\r\n]+/g," ").trim();
+    if(!value && !commit)return;
+    if(!value)toast("名称不能为空，已恢复原名称");
+    item.name=value || field.dataset.original || item.name;
+    if(commit)field.value=item.name;
+  }else if(action==="actual" || action==="budget"){
+    if(field.validity?.badInput){if(commit)field.value=item[action];return;}
+    item[action]=action==="actual" && field.value===""?"":Math.max(0,Number(field.value)||0);
+    if(commit)field.value=item[action];
+    summary();
+    if(action==="budget"){
+      const group=items.filter(x=>x.category===item.category);
+      const meta=row.closest(".section").querySelector(".section-meta");
+      meta.textContent=group.filter(x=>x.done).length+"/"+group.length+" 已购 · 预算 "+money(group.reduce((sum,x)=>sum+Number(x.budget||0),0));
+    }
+  }else return;
+  save();
+}
+for(const event of ["input","compositionend","change"])ledger.addEventListener(event,recordEdit);
+document.getElementById("list").addEventListener("click",e=>{
+  const addButton=e.target.closest(".category-add");
+  if(addButton){openModal(addButton.dataset.category||"其他");return;}
+  if(e.target.dataset.action!=="delete")return;
+  const row=e.target.closest(".item");if(!row)return;
+  const item=items.find(x=>String(x.id)===row.dataset.id);
+  if(!item)return;
+  if(confirm(`确定删除「${item.name}」吗？`)){items=items.filter(x=>String(x.id)!==row.dataset.id);if(save())toast("已删除");render();}
+});
+document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{currentFilter=b.dataset.filter;render();}));
+const backdrop=document.getElementById("modalBackdrop");
+function openModal(category="其他"){document.getElementById("newCategory").value=category;backdrop.classList.add("show");setTimeout(()=>document.getElementById("newName").focus(),80);}
+function closeModal(){backdrop.classList.remove("show");document.getElementById("addForm").reset();document.getElementById("newCategory").value="其他";}
+document.getElementById("closeModal").addEventListener("click",closeModal);
+backdrop.addEventListener("click",e=>{if(e.target===backdrop)closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
+document.getElementById("addForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const name=document.getElementById("newName").value.trim();
+  const category=document.getElementById("newCategory").value.trim()||"其他";
+  const budget=document.getElementById("newBudget").value;
+  const actual=document.getElementById("newActual").value;
+  if(!name)return;
+  items.push({id:"item-"+Date.now()+"-"+Math.random().toString(16).slice(2),name,category,budget:budget===""?0:Math.max(0,Number(budget)||0),actual:actual===""?"":Math.max(0,Number(actual)||0),done:false});
+  if(save())toast("条目已添加");currentFilter="all";render();closeModal();
+});
+render();
+</script>
+</body>
+</html>

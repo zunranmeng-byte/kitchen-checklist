@@ -97,8 +97,8 @@ label{font-size:11px;color:var(--muted)}
 <details id="cloud">
 <summary>跨设备同步　<span id="cloudStatus" role="status">仅本机</span></summary>
 <div style="padding:12px">
-仅首次需由一人<a href="https://deploy.workers.cloudflare.com/?url=https://github.com/zunranmeng-byte/kitchen-checklist" target="_blank" rel="noopener noreferrer">部署 Cloudflare 服务</a>。在部署页将 SYNC_KEY 设为随机生成的 32 位字母数字。每台设备填写相同的服务地址和密钥。持有两者即可读写清单，请勿公开。
-<label>自己的 Worker 地址<input type="url" id="endpoint" placeholder="https://…workers.dev" autocapitalize="none"></label>
+服务地址已预填。每台设备输入相同的 SYNC_KEY 即可连接。请勿公开密钥。
+<label>自己的 Worker 地址<input type="url" id="endpoint" value="https://kitchen-checklist.tibet-heritage-map.workers.dev" placeholder="https://…workers.dev" autocapitalize="none"></label>
 <label>同步密钥<input id="secret" type="password" autocomplete="off" placeholder="24–128 位字母、数字、下划线或短横线"></label>
 <label><input id="keepKey" type="checkbox"> 在此受信任浏览器记住密钥（本地明文）</label><br>
 <button id="connect">连接同步</button> <button id="off">断开并忘记密钥</button>

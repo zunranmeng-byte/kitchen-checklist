@@ -84,8 +84,6 @@ details{border-bottom:1px solid #dbe2ea;background:#f6f8fb}
 summary{padding:10px;font-weight:bold;color:#284665;cursor:pointer}
 summary span{float:right;font-size:12px;font-weight:400;color:#962626}
 .pad p{margin:3px 0 8px}.pad button{background:#254568;color:white;padding:8px 10px;margin:3px 2px;border-radius:2px}
-.pad button:disabled{opacity:.5}#migrate,#apply{background:#9d1a15}
-#buffer{width:100%;font-size:16px;word-break:break-all;user-select:text}
 #entries{max-height:46vh;overflow:auto;overflow-wrap:anywhere}
 #entries article{background:white;border:1px solid #dce3eb;padding:9px;margin-bottom:6px;font-size:13px}
 #entries article b{display:block;color:#80201d}
@@ -110,19 +108,6 @@ summary span{float:right;font-size:12px;font-weight:400;color:#962626}
 <div class="bar3"><strong id="status" role="status">正在连接共享台账…</strong><button id="refresh">刷新</button></div>
 <div id="note">持链接者均可查看、编辑和查看历史。请勿填写隐私信息。</div>
 <div id="warn" hidden></div>
-<details id="transfer">
-<summary>旧版迁移与备份 <span id="found"></span></summary>
-<div class="pad">
-<p id="info"></p>
-<details id="preview" hidden><summary>查看旧版明细</summary><div id="oldRows" style="max-height:33vh;overflow:auto"></div></details>
-<button id="migrate" hidden>将本机旧版设为共享最新版</button>
-<button id="copyOld" hidden>复制旧版清单</button>
-<button id="copyNew">复制当前清单</button>
-<button id="paste">粘贴备份</button>
-<div id="clip" hidden><p id="hint"></p><textarea id="buffer" rows="5" placeholder="在这里长按粘贴"></textarea>
-<button id="apply">核对并导入</button></div>
-<p>导入会替换共享清单，保留本机旧版。网络受限时可将备份文本复制到其他浏览器导入。</p>
-</div></details>
 <details id="logs"><summary>统一修改日志 <span id="rev"></span></summary><div class="pad">
 <p>按北京时间排列，标识为随机浏览器编号。保留最近最多 150 次提交，最近 30 次可查看修改前的清单。</p>
 <div id="entries"></div></div></details>
@@ -169,7 +154,6 @@ summary span{float:right;font-size:12px;font-weight:400;color:#962626}
 <script>
 document.getElementById('today').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
 const LIMIT = 1000;
-const STORAGE_KEY = "minimal-kitchen-checklist-v1";
 const initialItems = [
   ["熟铁炒锅（带盖）","锅具及电器",100],["不锈钢汤锅 3～4L","锅具及电器",60],["不粘平底锅 24cm","锅具及电器",60],["电饭煲 2～3L","锅具及电器",130],
   ["中式菜刀","刀具及工具",60],["生熟分用砧板 × 2","刀具及工具",50],["厨房剪刀","刀具及工具",15],["削皮器","刀具及工具",5],["锅铲 × 2","刀具及工具",20],["汤勺","刀具及工具",10],["食品夹","刀具及工具",10],["洗菜沥水篮","刀具及工具",15],["不锈钢料理盆 × 2","刀具及工具",20],["厨房电子秤","刀具及工具",15],
@@ -303,7 +287,6 @@ document.getElementById("addForm").addEventListener("submit",e=>{
   items.push({id:"item-"+Date.now()+"-"+Math.random().toString(16).slice(2),name,category,budget:budget===""?0:Math.max(0,Number(budget)||0),actual:actual===""?"":Math.max(0,Number(actual)||0),done:false});
   if(save())toast("条目已添加");currentFilter="all";render();closeModal();
 });
-// The old per-browser ledger is read only. No key, profile or old data is auto-published.
 const API='https://kitchen-checklist.tibet-heritage-map.workers.dev/shared';
 const CACHE='kitchen:shared:3',uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
@@ -320,7 +303,7 @@ if(valid(cache?.items)&&valid(cache.base?.items)){
 }
 function persist(){
  try{localStorage.setItem(CACHE,json({actor,items,base,out,blocked}));return true}
- catch{warn('本机无法缓存，关闭前请确认已同步或复制清单。');return false}
+ catch{warn('本机无法缓存，关闭前请确认已同步。');return false}
 }
 function warn(message){
  el('warn').textContent=message;el('warn').hidden=!message;
@@ -368,7 +351,7 @@ function redraw(){
 ledger.addEventListener('focusout',()=>setTimeout(()=>{if(dirtyView&&!focused())redraw()},160));
 function stuck(){
  blocked=true;persist();status('有待处理的本机修改');
- warn('共享清单已被替换或条目已删除。请先复制当前清单留底，再点“刷新”确认载入共享版。');
+ warn('共享清单已被替换或条目已删除。请先记录未同步的修改，再点“刷新”确认载入共享版。');
 }
 async function sync(force=false){
  if(busy||blocked)return;
@@ -395,7 +378,7 @@ async function sync(force=false){
    base=remote;items=merged;out=null;
    if(changed)redraw();
    if(el('logs').open)historyList();
-   if(sent?.body.replace){localStorageSafeMark();toast('已导入共享台账')}
+   if(sent?.body.replace){toast('已恢复历史版本')}
   }
   online=true;warn('');persist();
   if(ops(base.items,items).length){status('待同步');setTimeout(()=>sync(),100)}
@@ -403,52 +386,24 @@ async function sync(force=false){
  }catch(e){
   online=false;
   if(e.code===409)return stuck();
-  if([400,413].includes(e.code)){blocked=true;persist();status('数据未提交');warn('请复制备份，检查条目数量或金额后再导入。');return}
+  if([400,413].includes(e.code)){blocked=true;persist();status('数据未提交');warn('请记录未同步的修改，刷新后检查条目数量和金额。');return}
   status('未连接 · 自动重试');
-  warn('共享服务暂不可达'+(e.code?'（'+e.code+'）':'')+'。可复制清单到其他浏览器；请勿清除微信缓存。');
+  warn('共享服务暂不可达'+(e.code?'（'+e.code+'）':'')+'。请勿清除微信缓存。');
  }finally{busy=false}
 }
-const old=read(STORAGE_KEY);
-function localStorageSafeMark(){try{localStorage.setItem(CACHE+'-imported','1')}catch{}}
-if(valid(old)){
- el('found').textContent='检测到旧版 '+old.length+' 项';
- el('info').textContent='本机旧版：'+stats(old)+'。请先核对，尤其注意是否为默认清单。';
- el('copyOld').hidden=false;el('migrate').hidden=false;
- el('preview').hidden=false;
- el('oldRows').textContent=old.map(x=>(x.done?'✓ ':'○ ')+x.name+'　预算 '+money(x.budget)+'　实付 '+(x.actual===''?'未填':money(x.actual))).join('\n');
- el('oldRows').style.whiteSpace='pre-wrap';
- if(!read(CACHE+'-imported')&&json(old)!==json(initialItems))el('transfer').open=true;
-}else{
- el('info').textContent='此浏览器未检测到可用的旧版清单。请在原手机、原微信账号内打开原网页。';
- if(Array.isArray(old))el('copyOld').hidden=false;
-}
-if(location.search.includes('wechat'))el('transfer').open=true;
-function transfer(xs){
+function restoreVersion(xs){
  if(!valid(xs))return toast('清单格式不正确');
  if(busy)return toast('正在同步，请稍后再试');
  if(blocked||out||ops(base.items,items).length)return toast('请先处理待同步修改');
- if(!online){sync(true);return toast('请等已同步，或复制旧版到其他浏览器')}
+ if(!online){sync(true);return toast('请在同步完成后重试')}
  const cleaned=xs.map(({id,name,category,budget,actual,done})=>({id,name,category,budget,actual,done}));
- if(!confirm('导入清单：'+stats(cleaned)+'。\n当前共享：'+stats(base.items)+'。\n将替换共享版，所有访问者都能查看和修改。确认导入？'))return;
+ if(!confirm('历史清单：'+stats(cleaned)+'。\n当前共享：'+stats(base.items)+'。\n将替换共享版，所有访问者都能查看和修改。确认恢复？'))return;
  out={snapshot:clone(items),body:{actor,key:uid(),rev:base.rev,epoch:base.epoch,replace:cleaned}};
  persist();sync();
 }
-el('migrate').onclick=()=>transfer(old);
-function buffer(value,hint){
- el('transfer').open=true;el('clip').hidden=false;el('buffer').value=value;el('hint').textContent=hint;
- el('buffer').focus();el('buffer').select();
-}
-function copy(xs){
- const value=valid(xs)?json({kitchen:3,rows:xs.map(i=>[i.id,i.name,i.category,i.budget,i.actual,i.done?1:0])}):json(xs);
- buffer(value,'若不能自动复制，请长按文本，选择全选、复制。');
- navigator.clipboard?.writeText(value).then(()=>toast('清单已复制')).catch(()=>{});
-}
-el('copyOld').onclick=()=>copy(old);el('copyNew').onclick=()=>copy(items);
-el('paste').onclick=()=>buffer('','请粘贴完整备份，再点核对并导入。');
-el('apply').onclick=()=>{try{const v=JSON.parse(el('buffer').value);transfer(v?.kitchen===3?v.rows.map(([id,name,category,budget,actual,d])=>({id,name,category,budget,actual,done:!!d})):v)}catch{toast('请粘贴完整的清单文本')}};
 el('refresh').onclick=async()=>{
  if(blocked){
-  if(!confirm('放弃本机未同步修改，重新载入最新共享版？建议先复制备份。'))return;
+  if(!confirm('放弃本机未同步修改，重新载入最新共享版？建议先记录未同步的修改。'))return;
   try{
    const current=await request();
    if(!valid(current.items))throw Error();
@@ -475,9 +430,13 @@ async function historyList(){
    }
    if(h.total>h.changes.length)entry.append('本次共 '+h.total+' 处修改');
    if(h.rev>list[0].rev-30){
-    const btn=document.createElement('button');btn.textContent='查看修改前备份';
+    const btn=document.createElement('button');btn.textContent='查看修改前版本';
     btn.onclick=async()=>{
-     try{const snap=await request('?snapshot='+(h.rev-1));buffer(json(snap.items),'第 '+snap.rev+' 版：'+stats(snap.items)+'。可复制，或核对后导入。')}
+     try{const snap=await request('?snapshot='+(h.rev-1));const panel=document.createElement('div'),info=document.createElement('p'),restore=document.createElement('button');
+      info.style.whiteSpace='pre-line';
+      info.textContent='第 '+snap.rev+' 版 · '+stats(snap.items)+'\n'+snap.items.map(i=>(i.done?'✓ ':'○ ')+i.name+'　预算 '+money(i.budget)+'　实付 '+display(i.actual)).join('\n');
+      restore.textContent='恢复此版本';restore.onclick=()=>restoreVersion(snap.items);
+      panel.append(info,restore);btn.after(panel);btn.textContent='收起';btn.onclick=()=>{panel.hidden=!panel.hidden;btn.textContent=panel.hidden?'查看修改前版本':'收起'}}
      catch{toast('无法获取该版本')}
     };entry.append(btn);
    }

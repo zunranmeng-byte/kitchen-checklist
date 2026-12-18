@@ -76,7 +76,21 @@ label{font-size:11px;color:var(--muted)}
 .modal{border-radius:3px;border-top:4px solid var(--red);max-height:94dvh;overflow:auto}
 .field input,.submit{border-radius:2px;font-size:16px}
 @media(max-width:360px){.section-meta{font-size:10px}.section-title{font-size:13px}.section-head{padding:6px 3px}.filter{font-size:12px}.item{font-size:13px}}
-#cloud{background:#f3f6fa;color:#314965;font-size:13px;line-height:1.8}#cloud summary{cursor:pointer;padding:8px 10px;font-weight:bold}#cloudStatus{float:right;color:#913622}#cloud label{display:block;margin:9px 0}#cloud input:not([type=checkbox]){display:block;width:100%;padding:8px;font-size:16px}#cloud button{background:#284967;color:white;padding:8px;margin:3px 0}#cloud #connect{background:#a41918}</style>
+.bar3{display:flex;justify-content:space-between;align-items:center;color:#22583e;background:#edf6f0;padding:5px 10px;font-size:13px}
+.bar3 button{padding:5px 10px;color:#20486c;background:white;border:1px solid #ccd9e0}
+#note,#warn,.pad{padding:7px 9px;font-size:12px;line-height:1.7;color:#526174}
+#warn{background:#fff0da;color:#932510}
+details{border-bottom:1px solid #dbe2ea;background:#f6f8fb}
+summary{padding:10px;font-weight:bold;color:#284665;cursor:pointer}
+summary span{float:right;font-size:12px;font-weight:400;color:#962626}
+.pad p{margin:3px 0 8px}.pad button{background:#254568;color:white;padding:8px 10px;margin:3px 2px;border-radius:2px}
+.pad button:disabled{opacity:.5}#migrate,#apply{background:#9d1a15}
+#buffer{width:100%;font-size:16px;word-break:break-all;user-select:text}
+#entries{max-height:46vh;overflow:auto;overflow-wrap:anywhere}
+#entries article{background:white;border:1px solid #dce3eb;padding:9px;margin-bottom:6px;font-size:13px}
+#entries article b{display:block;color:#80201d}
+#entries button{background:#eff3f8;color:#28517c}
+</style>
 </head>
 <body>
 <main class="app">
@@ -93,19 +107,25 @@ label{font-size:11px;color:var(--muted)}
 
   <nav><a href="#report">预算执行</a><a href="#ledger">采购台账</a><a href="#help">填报说明</a></nav>
 <div class="content">
-<div class="crumb"><span id="saveState" role="status" style="float:right;color:#316744"></span>首页 › 物资采购 › 预算登记</div>
-<details id="cloud">
-<summary>跨设备同步　<span id="cloudStatus" role="status">仅本机</span></summary>
-<div style="padding:12px">
-服务地址已预填。每台设备输入相同的 SYNC_KEY 即可连接。请勿公开密钥。
-<label>自己的 Worker 地址<input type="url" id="endpoint" value="https://kitchen-checklist.tibet-heritage-map.workers.dev" placeholder="https://…workers.dev" autocapitalize="none"></label>
-<label>同步密钥<input id="secret" type="password" autocomplete="off" placeholder="24–128 位字母、数字、下划线或短横线"></label>
-<label><input id="keepKey" type="checkbox"> 在此受信任浏览器记住密钥（本地明文）</label><br>
-<button id="connect">连接同步</button> <button id="off">断开并忘记密钥</button>
-<p id="cloudNote">首次连接空库时会询问是否上传本机清单。</p>
-<div id="resolve" hidden><button id="pull">采用云端</button> <button id="push">采用本机</button></div>
-<button id="backup">导出本机备份</button>
+<div class="bar3"><strong id="status" role="status">正在连接共享台账…</strong><button id="refresh">刷新</button></div>
+<div id="note">持链接者均可查看、编辑和查看历史。请勿填写隐私信息。</div>
+<div id="warn" hidden></div>
+<details id="transfer">
+<summary>旧版迁移与备份 <span id="found"></span></summary>
+<div class="pad">
+<p id="info"></p>
+<details id="preview" hidden><summary>查看旧版明细</summary><div id="oldRows" style="max-height:33vh;overflow:auto"></div></details>
+<button id="migrate" hidden>将本机旧版设为共享最新版</button>
+<button id="copyOld" hidden>复制旧版清单</button>
+<button id="copyNew">复制当前清单</button>
+<button id="paste">粘贴备份</button>
+<div id="clip" hidden><p id="hint"></p><textarea id="buffer" rows="5" placeholder="在这里长按粘贴"></textarea>
+<button id="apply">核对并导入</button></div>
+<p>导入会替换共享清单，保留本机旧版。网络受限时可将备份文本复制到其他浏览器导入。</p>
 </div></details>
+<details id="logs"><summary>统一修改日志 <span id="rev"></span></summary><div class="pad">
+<p>按北京时间排列，标识为随机浏览器编号。保留最近最多 150 次提交，最近 30 次可查看修改前的清单。</p>
+<div id="entries"></div></div></details>
 <div class="heading" id="report"><h2>预算执行情况</h2><span>金额单位：元</span></div>
 <section class="summary" aria-label="预算概览">
     <div class="stat"><div class="stat-label">采购预算</div><div class="stat-value" id="plannedTotal">¥950</div></div>
@@ -127,7 +147,7 @@ label{font-size:11px;color:var(--muted)}
 
   <div id="list"></div>
 </div>
-<footer class="footer-note" id="help"><strong>填报说明</strong><br>勾选首列确认已采购，点击物资名称或金额即可修改，输入时自动保存。<br>预算执行率及余额按 1,000 元核算。<br>默认本机保存。启用跨设备同步后，请确认显示“已同步”再关闭网页。<br><br>主办单位　一帆家厨房物资采购专项工作组</footer>
+<footer class="footer-note" id="help"><strong>填报说明</strong><br>勾选首列确认已采购，点击物资名称或金额即可修改，输入时自动保存。<br>预算执行率及余额按 1,000 元核算。<br>编辑后自动提交至共享台账。离线时保留待发送修改，请在原浏览器重新打开并确认已同步。<br><br>主办单位　一帆家厨房物资采购专项工作组</footer>
 </main>
 
 <div class="modal-backdrop" id="modalBackdrop">
@@ -136,9 +156,9 @@ label{font-size:11px;color:var(--muted)}
     <form id="addForm">
       <div class="form-grid">
         <div class="field full"><label for="newName">物品名称</label><input id="newName" required maxlength="40" placeholder="例如：厨房电子秤"></div>
-        <div class="field full"><label for="newCategory">所属分类</label><input id="newCategory" list="categoryOptions" required value="其他" placeholder="输入或选择分类"><datalist id="categoryOptions"></datalist></div>
-        <div class="field"><label for="newBudget">预计预算（元）</label><input id="newBudget" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
-        <div class="field"><label for="newActual">实际支出（元）</label><input id="newActual" type="number" min="0" step="0.01" inputmode="decimal" placeholder="尚未购买"></div>
+        <div class="field full"><label for="newCategory">所属分类</label><input id="newCategory" maxlength="100" list="categoryOptions" required value="其他" placeholder="输入或选择分类"><datalist id="categoryOptions"></datalist></div>
+        <div class="field"><label for="newBudget">预计预算（元）</label><input id="newBudget" type="number" max="99999999" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+        <div class="field"><label for="newActual">实际支出（元）</label><input id="newActual" type="number" max="99999999" min="0" step="0.01" inputmode="decimal" placeholder="尚未购买"></div>
       </div>
       <button class="submit" type="submit">保存登记</button>
     </form>
@@ -158,26 +178,9 @@ const initialItems = [
   ["玻璃保鲜盒 × 3","收纳清洁及安全",30],["碗碟沥水架","收纳清洁及安全",20],["垃圾桶及垃圾袋","收纳清洁及安全",20],["洗洁精","收纳清洁及安全",10],["洗碗海绵、清洁刷","收纳清洁及安全",10],["厨房抹布 × 3","收纳清洁及安全",10],["厨房纸巾","收纳清洁及安全",10],["隔热手套","收纳清洁及安全",10],["灭火毯","收纳清洁及安全",30],["保鲜膜","收纳清洁及安全",10]
 ].map((x,i)=>({id:"seed-"+i,name:x[0],category:x[1],budget:x[2],actual:"",done:false}));
 
-let items = loadItems();
-let currentFilter = "all";
-function loadItems(){
-  try{
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if(saved){ const parsed=JSON.parse(saved); if(Array.isArray(parsed)) return parsed; }
-  }catch(e){showSaveState(false); }
-  return initialItems.map(i=>({...i}));
-}
-function showSaveState(ok){
-  const state=document.getElementById("saveState");
-  state.style.color=ok?"#316744":"#ac1818";
-  state.textContent=ok?"已自动保存至本机":"本地存储失败";
-  if(!ok) toast("无法保存，请勿关闭页面，请检查浏览器存储权限");
-}
-function save(){
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(items));}
-  catch(e){showSaveState(false);return false;}
-  showSaveState(true);changed();return true;
-}
+const el=id=>document.getElementById(id);
+const clone=x=>JSON.parse(JSON.stringify(x));
+let items=clone(initialItems),currentFilter="all";
 function money(n){ return "¥"+Number(n||0).toLocaleString("zh-CN",{maximumFractionDigits:2}); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function totals(){
@@ -217,8 +220,8 @@ function render(){
     group.forEach(x=>{
       html+=`<div class="item ${x.done?"done":""}" data-id="${esc(x.id)}">
         <input class="check" type="checkbox" aria-label="标记已购买" ${x.done?"checked":""} data-action="toggle">
-        <textarea class="item-name" rows="2" aria-label="物资名称" maxlength="40" data-action="name" enterkeyhint="done">${esc(x.name)}</textarea><input class="budget" aria-label="预计预算" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(x.budget??0)}" data-action="budget">
-        <input class="actual" aria-label="实际支出" type="number" min="0" step="0.01" inputmode="decimal" placeholder="—" value="${esc(x.actual??"")}" data-action="actual">
+        <textarea class="item-name" rows="2" aria-label="物资名称" maxlength="40" data-action="name" enterkeyhint="done">${esc(x.name)}</textarea><input class="budget" aria-label="预计预算" type="number" max="99999999" min="0" step="0.01" inputmode="decimal" value="${esc(x.budget??0)}" data-action="budget">
+        <input class="actual" aria-label="实际支出" type="number" max="99999999" min="0" step="0.01" inputmode="decimal" placeholder="—" value="${esc(x.actual??"")}" data-action="actual">
         <button class="delete" aria-label="删除条目" title="删除" data-action="delete">删除</button>
       </div>`;
     });
@@ -262,7 +265,7 @@ function recordEdit(e){
     if(commit)field.value=item.name;
   }else if(action==="actual" || action==="budget"){
     if(field.validity?.badInput){if(commit)field.value=item[action];return;}
-    item[action]=action==="actual" && field.value===""?"":Math.max(0,Number(field.value)||0);
+    item[action]=action==="actual" && field.value===""?"":Math.min(99999999,Math.max(0,Number(field.value)||0));
     if(commit)field.value=item[action];
     summary();
     if(action==="budget"){
@@ -300,103 +303,195 @@ document.getElementById("addForm").addEventListener("submit",e=>{
   items.push({id:"item-"+Date.now()+"-"+Math.random().toString(16).slice(2),name,category,budget:budget===""?0:Math.max(0,Number(budget)||0),actual:actual===""?"":Math.max(0,Number(actual)||0),done:false});
   if(save())toast("条目已添加");currentFilter="all";render();closeModal();
 });
-render();
-const el=id=>document.getElementById(id), configKey=STORAGE_KEY+'-sync2';
-let config={},busy=false,timer,conflict=null,epoch=0;
-const statusText=(s,n='')=>{el('cloudStatus').textContent=s;el('cloudNote').textContent=n};
-function remember(){
- const {key,...rest}=config;
- localStorage.setItem(configKey,JSON.stringify(config.keep?config:rest));
+// The old per-browser ledger is read only. No key, profile or old data is auto-published.
+const API='https://kitchen-checklist.tibet-heritage-map.workers.dev/shared';
+const CACHE='kitchen:shared:3',uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),x=>x.toString(16).padStart(2,'0')).join('');
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+const json=JSON.stringify;
+const okMoney=x=>Number.isFinite(x)&&x>=0&&x<=99999999;
+function valid(xs){
+ return Array.isArray(xs)&&xs.length<=400&&xs.every(x=>x&&typeof x.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=80&&typeof x.category==='string'&&x.category.trim()&&x.category.length<=100&&typeof x.done==='boolean'&&okMoney(x.budget)&&(x.actual===''||okMoney(x.actual)))&&new Set(xs.map(x=>x.id)).size===xs.length;
 }
-function changed(){
- if(!config.key)return;
- if(conflict)return;
- statusText('待上传');
- clearTimeout(timer);timer=setTimeout(sync,1200);
+function stats(xs){return xs.length+' 项，已购 '+xs.filter(x=>x.done).length+' 项，实付 '+money(xs.reduce((a,b)=>a+Number(b.actual),0))}
+const cache=read(CACHE),actor=cache?.actor||uid();
+let base={rev:0,epoch:0,items:clone(initialItems)},out=null,blocked=false,busy=false,timer,dirtyView=false,online=false;
+if(valid(cache?.items)&&valid(cache.base?.items)){
+ base=cache.base;items=cache.items;out=cache.out||null;blocked=!!cache.blocked;
 }
-function valid(list){
- return Array.isArray(list)&&list.every(i=>i&&typeof i.id==='string'&&typeof i.name==='string'&&typeof i.category==='string'&&typeof i.done==='boolean'&&Number.isFinite(i.budget)&&(i.actual===''||Number.isFinite(i.actual)));
+function persist(){
+ try{localStorage.setItem(CACHE,json({actor,items,base,out,blocked}));return true}
+ catch{warn('本机无法缓存，关闭前请确认已同步或复制清单。');return false}
 }
-async function exchange(method,body){
- const ac=new AbortController(),limit=setTimeout(()=>ac.abort(),15000);
- try{
- const r=await fetch(config.url,{method,redirect:'error',signal:ac.signal,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},body});
- if(!r.ok&&r.status!==409)throw Error(r.status===403?'密钥错误':r.status===503?'服务端密钥未设置或格式有误':'服务返回 '+r.status);
- const v=await r.json();
- if(!Number.isSafeInteger(v.rev)||!(v.rev===0&&v.items===null||valid(v.items)))throw Error('数据格式异常');
- return v;
- }finally{clearTimeout(limit)}
+function warn(message){
+ el('warn').textContent=message;el('warn').hidden=!message;
 }
-function accept(v,replace){
- const base=JSON.stringify(v.items);
- if(replace){
-  localStorage.setItem(STORAGE_KEY,base);
-  items=v.items;render();showSaveState(true);
+function status(s){
+ el('status').textContent=s;el('rev').textContent='第 '+base.rev+' 版 · 本机 '+actor.slice(-6);
+}
+function ops(a,b){
+ const before=new Map(a.map(x=>[x.id,x])),after=new Map(b.map(x=>[x.id,x])),result=[];
+ for(const [id,x] of after){
+  const was=before.get(id);
+  if(!was)result.push({kind:'add',id,item:x});
+  else for(const field of ['name','done','budget','actual','category'])if(was[field]!==x[field])result.push({kind:'set',id,field,value:x[field]});
  }
- config.base=base;config.rev=v.rev;remember();
- conflict=null;el('resolve').hidden=true;
- if(JSON.stringify(items)===base)statusText('已同步','云端版本 '+v.rev+' · 在线时每 15 秒检查更新');
- else changed();
+ for(const id of before.keys())if(!after.has(id))result.push({kind:'del',id});
+ return result;
 }
-function decide(v){
- conflict=v;el('resolve').hidden=false;el('cloud').open=true;
- statusText('待选择','云端 '+v.items.length+' 项，本机 '+items.length+' 项。两份清单不同，已暂停自动覆盖。建议先导出备份。');
+function overlay(remote,pending){
+ const map=new Map(remote.map(x=>[x.id,clone(x)]));
+ for(const p of pending){
+  if(p.kind==='del')map.delete(p.id);
+  else if(p.kind==='add')map.set(p.id,clone(p.item));
+  else if(map.has(p.id))map.get(p.id)[p.field]=p.value;
+  else return null;
+ }
+ return [...map.values()];
 }
-async function sync(){
- if(busy||!config.key||conflict)return;
- const turn=epoch;
+function save(){
+ const saved=persist();
+ if(!blocked){status(saved?'本机已存 · 待同步':'正在提交');clearTimeout(timer);timer=setTimeout(()=>sync(),550)}
+ return true;
+}
+async function request(path='',body=null){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
+ try{
+  const res=await fetch(API+path,{method:body?'POST':'GET',body:body?json(body):undefined,headers:body?{'Content-Type':'application/json'}:{},credentials:'omit',cache:'no-store',signal:controller.signal});
+  if(!res.ok)throw Object.assign(Error('HTTP '+res.status),{code:res.status});
+  return await res.json();
+ }finally{clearTimeout(timeout)}
+}
+function focused(){return !!document.activeElement?.closest?.('.item')}
+function redraw(){
+ if(focused()){dirtyView=true;summary()}else{dirtyView=false;render()}
+}
+ledger.addEventListener('focusout',()=>setTimeout(()=>{if(dirtyView&&!focused())redraw()},160));
+function stuck(){
+ blocked=true;persist();status('有待处理的本机修改');
+ warn('共享清单已被替换或条目已删除。请先复制当前清单留底，再点“刷新”确认载入共享版。');
+}
+async function sync(force=false){
+ if(busy||blocked)return;
  busy=true;
  try{
- const v=await exchange('GET');
- if(turn!==epoch)return;
- const local=JSON.stringify(items), remote=JSON.stringify(v.items);
- if(local===remote)return accept(v,false);
- if(!v.rev){
-  if(!confirm('云端暂无记录。将本机清单上传到当前服务并启用自动同步？'))return disconnect();
- }else if(remote!==config.base){
-  if(document.activeElement?.closest?.('.item'))return;
-  if(local===config.base||(!config.base&&local===JSON.stringify(initialItems)))return accept(v,true);
-  return decide(v);
+  if(!out){
+   const delta=ops(base.items,items);
+   if(delta.length){
+    out={snapshot:clone(items),body:{key:uid(),actor,epoch:base.epoch,rev:base.rev,ops:delta}};
+    persist();
+   }
+  }
+  const sent=out;
+  if(sent)status('正在同步…');
+  const remote=await request(sent?'':force?'':'?since='+base.rev,sent?.body);
+  if(!Number.isSafeInteger(remote.rev)||(!remote.items&&remote.rev!==base.rev))throw Error('数据格式错误');
+  if(remote.items){
+   if(!valid(remote.items))throw Error('数据格式错误');
+   const later=ops(sent?sent.snapshot:base.items,items);
+   if(later.length&&remote.epoch!==base.epoch&&!sent?.body.replace)return stuck();
+   const merged=overlay(remote.items,later);
+   if(!merged)return stuck();
+   const changed=json(items)!==json(merged);
+   base=remote;items=merged;out=null;
+   if(changed)redraw();
+   if(el('logs').open)historyList();
+   if(sent?.body.replace){localStorageSafeMark();toast('已导入共享台账')}
+  }
+  online=true;warn('');persist();
+  if(ops(base.items,items).length){status('待同步');setTimeout(()=>sync(),100)}
+  else status('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+ }catch(e){
+  online=false;
+  if(e.code===409)return stuck();
+  if([400,413].includes(e.code)){blocked=true;persist();status('数据未提交');warn('请复制备份，检查条目数量或金额后再导入。');return}
+  status('未连接 · 自动重试');
+  warn('共享服务暂不可达'+(e.code?'（'+e.code+'）':'')+'。可复制清单到其他浏览器；请勿清除微信缓存。');
+ }finally{busy=false}
+}
+const old=read(STORAGE_KEY);
+function localStorageSafeMark(){try{localStorage.setItem(CACHE+'-imported','1')}catch{}}
+if(valid(old)){
+ el('found').textContent='检测到旧版 '+old.length+' 项';
+ el('info').textContent='本机旧版：'+stats(old)+'。请先核对，尤其注意是否为默认清单。';
+ el('copyOld').hidden=false;el('migrate').hidden=false;
+ el('preview').hidden=false;
+ el('oldRows').textContent=old.map(x=>(x.done?'✓ ':'○ ')+x.name+'　预算 '+money(x.budget)+'　实付 '+(x.actual===''?'未填':money(x.actual))).join('\n');
+ el('oldRows').style.whiteSpace='pre-wrap';
+ if(!read(CACHE+'-imported')&&json(old)!==json(initialItems))el('transfer').open=true;
+}else{
+ el('info').textContent='此浏览器未检测到可用的旧版清单。请在原手机、原微信账号内打开原网页。';
+ if(Array.isArray(old))el('copyOld').hidden=false;
+}
+if(location.search.includes('wechat'))el('transfer').open=true;
+function transfer(xs){
+ if(!valid(xs))return toast('清单格式不正确');
+ if(busy)return toast('正在同步，请稍后再试');
+ if(blocked||out||ops(base.items,items).length)return toast('请先处理待同步修改');
+ if(!online){sync(true);return toast('请等已同步，或复制旧版到其他浏览器')}
+ const cleaned=xs.map(({id,name,category,budget,actual,done})=>({id,name,category,budget,actual,done}));
+ if(!confirm('导入清单：'+stats(cleaned)+'。\n当前共享：'+stats(base.items)+'。\n将替换共享版，所有访问者都能查看和修改。确认导入？'))return;
+ out={snapshot:clone(items),body:{actor,key:uid(),rev:base.rev,epoch:base.epoch,replace:cleaned}};
+ persist();sync();
+}
+el('migrate').onclick=()=>transfer(old);
+function buffer(value,hint){
+ el('transfer').open=true;el('clip').hidden=false;el('buffer').value=value;el('hint').textContent=hint;
+ el('buffer').focus();el('buffer').select();
+}
+function copy(xs){
+ const value=valid(xs)?json({kitchen:3,rows:xs.map(i=>[i.id,i.name,i.category,i.budget,i.actual,i.done?1:0])}):json(xs);
+ buffer(value,'若不能自动复制，请长按文本，选择全选、复制。');
+ navigator.clipboard?.writeText(value).then(()=>toast('清单已复制')).catch(()=>{});
+}
+el('copyOld').onclick=()=>copy(old);el('copyNew').onclick=()=>copy(items);
+el('paste').onclick=()=>buffer('','请粘贴完整备份，再点核对并导入。');
+el('apply').onclick=()=>{try{const v=JSON.parse(el('buffer').value);transfer(v?.kitchen===3?v.rows.map(([id,name,category,budget,actual,d])=>({id,name,category,budget,actual,done:!!d})):v)}catch{toast('请粘贴完整的清单文本')}};
+el('refresh').onclick=async()=>{
+ if(blocked){
+  if(!confirm('放弃本机未同步修改，重新载入最新共享版？建议先复制备份。'))return;
+  try{
+   const current=await request();
+   if(!valid(current.items))throw Error();
+   base=current;items=clone(current.items);blocked=false;out=null;persist();redraw();
+  }catch{return toast('连接失败，未放弃本机修改')}
  }
- const sent=JSON.parse(local);
- const result=await exchange('PUT',JSON.stringify({rev:v.rev,items:sent}));
- if(turn!==epoch)return;
- if(JSON.stringify(result.items)!==local)return decide(result);
- accept(result,false);
- }catch(e){if(turn===epoch)statusText('同步失败，稍后重试',e.message+'。请核对地址、网络及密钥。')}
- finally{busy=false}
-}
-function disconnect(){
- epoch++;clearTimeout(timer);config={};conflict=null;
- el('resolve').hidden=true;el('secret').value='';el('keepKey').checked=false;
- localStorage.removeItem(configKey);statusText('仅本机','本机清单和云端记录均保留。');
-}
-el('off').onclick=disconnect;
-el('connect').onclick=()=>{
- if(busy)return;
- const url=el('endpoint').value.trim().replace(/\/$/,'').toLowerCase(),key=el('secret').value.trim();
- if(!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/.test(url)||!/^[-A-Za-z0-9_]{24,128}$/.test(key))return toast('请核对服务地址和密钥格式');
- if(url!==config.url)config={url};
- config.key=key;config.keep=el('keepKey').checked;conflict=null;
- el('resolve').hidden=true;el('secret').value='';
- try{remember()}catch{disconnect();return}
- statusText('连接中');sync();
+ sync(true);
 };
-el('pull').onclick=()=>{if(conflict&&confirm('用云端清单替换本机全部记录？'))accept(conflict,true)};
-el('push').onclick=()=>{
- if(conflict&&confirm('用本机清单替换云端全部记录？')){
- config.base=JSON.stringify(conflict.items);conflict=null;el('resolve').hidden=true;sync();
- }};
-el('backup').onclick=()=>{
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.download='kitchen-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
-};
-try{config=JSON.parse(localStorage.getItem(configKey)||'{}');
- if(config.url){el('endpoint').value=config.url;el('keepKey').checked=!!config.keep;
- if(config.key){statusText('连接中');sync()}else statusText('未连接','请重新填写同步密钥。')}
-}catch{config={}}
-setInterval(()=>{if(!document.hidden)sync()},15000);
-window.addEventListener('online',sync);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+const titles={done:'采购状态',name:'名称',actual:'实付',budget:'预算',category:'分类'};
+function display(v){return v===''?'未填':typeof v==='boolean'?(v?'已购':'待购'):String(v)}
+async function historyList(){
+ const root=el('entries');
+ try{
+  const list=await request('?history=1');
+  root.textContent=list.length?'':'还没有共享修改。';
+  for(const h of list){
+   const entry=document.createElement('article'),title=document.createElement('b');
+   title.textContent='第 '+h.rev+' 版 · '+new Date(h.time).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+' · '+h.actor;
+   entry.append(title);
+   for(const c of h.changes){
+    const line=document.createElement('div');
+    line.textContent=c.kind==='import'?'整表导入 '+c.count+' 项':c.kind==='set'?c.name+' · '+titles[c.field]+'：'+display(c.from)+' → '+display(c.to):(c.kind==='add'?'新增 ':'删除 ')+c.name;
+    entry.append(line);
+   }
+   if(h.total>h.changes.length)entry.append('本次共 '+h.total+' 处修改');
+   if(h.rev>list[0].rev-30){
+    const btn=document.createElement('button');btn.textContent='查看修改前备份';
+    btn.onclick=async()=>{
+     try{const snap=await request('?snapshot='+(h.rev-1));buffer(json(snap.items),'第 '+snap.rev+' 版：'+stats(snap.items)+'。可复制，或核对后导入。')}
+     catch{toast('无法获取该版本')}
+    };entry.append(btn);
+   }
+   root.append(entry);
+  }
+ }catch{root.textContent='日志暂不可用，请稍后重试。'}
+}
+el('logs').ontoggle=()=>{if(el('logs').open)historyList()};
+render();
+if(blocked)stuck();else sync(true);
+setInterval(()=>{if(!document.hidden)sync()},5500);
+window.addEventListener('online',()=>sync(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden||out||ops(base.items,items).length)sync()});
 </script>
 </body>
 </html>
+

@@ -31,7 +31,7 @@ export default {
   if(path!=='/shared')return reply({error:'Use /shared'},404);
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(!['GET','POST'].includes(req.method))return reply(null,405);
-  if(req.method==='POST' && (req.headers.get('Origin')!==origin||!req.headers.get('content-type')?.startsWith('application/json')))return reply(null,403);
+  if(req.method==='POST' && (![origin,'https://yf-kitchen-mobile-8a92.zunranmeng.chatgpt.site'].includes(req.headers.get('Origin'))||!req.headers.get('content-type')?.startsWith('application/json')))return reply(null,403);
   return env.LEDGER.get(env.LEDGER.idFromName('shared-v3')).fetch(req);
  }
 };

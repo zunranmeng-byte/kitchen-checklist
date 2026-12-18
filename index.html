@@ -296,6 +296,11 @@ function valid(xs){
  return Array.isArray(xs)&&xs.length<=400&&xs.every(x=>x&&typeof x.id==='string'&&/^[a-zA-Z0-9_-]{1,80}$/.test(x.id)&&typeof x.name==='string'&&x.name.trim()&&x.name.length<=80&&typeof x.category==='string'&&x.category.trim()&&x.category.length<=100&&typeof x.done==='boolean'&&okMoney(x.budget)&&(x.actual===''||okMoney(x.actual)))&&new Set(xs.map(x=>x.id)).size===xs.length;
 }
 function stats(xs){return xs.length+' 项，已购 '+xs.filter(x=>x.done).length+' 项，实付 '+money(xs.reduce((a,b)=>a+Number(b.actual),0))}
+const relay='https://yf-kitchen-mobile-8a92.zunranmeng.chatgpt.site/shared';
+const viaMobile=typeof location!=='undefined'&&location.origin==='https://yf-kitchen-mobile-8a92.zunranmeng.chatgpt.site';
+const wx=typeof navigator!=='undefined'&&/MicroMessenger/i.test(navigator.userAgent);
+let preferred=viaMobile?relay:read('kitchen:route')===2?relay:wx?relay:API;
+let connectedVia='';
 const cache=read(CACHE),actor=cache?.actor||uid();
 let base={rev:0,epoch:0,items:clone(initialItems)},out=null,blocked=false,busy=false,timer,dirtyView=false,online=false;
 if(valid(cache?.items)&&valid(cache.base?.items)){
@@ -336,13 +341,41 @@ function save(){
  if(!blocked){status(saved?'本机已存 · 待同步':'正在提交');clearTimeout(timer);timer=setTimeout(()=>sync(),550)}
  return true;
 }
-async function request(path='',body=null){
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
- try{
-  const res=await fetch(API+path,{method:body?'POST':'GET',body:body?json(body):undefined,headers:body?{'Content-Type':'application/json'}:{},credentials:'omit',cache:'no-store',signal:controller.signal});
+async function tryRoute(url,path,body,ms){
+ const ctrl=typeof AbortController==='function'?new AbortController():null;
+ let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(Error('超时'));ctrl?.abort()},ms)});
+ const task=async()=>{
+  const res=await fetch(url+path,{method:body?'POST':'GET',body:body?json(body):undefined,
+   headers:body?{'Content-Type':url===API?'application/json':'text/plain;charset=UTF-8'}:{},
+   credentials:'omit',cache:'no-store',...(ctrl?{signal:ctrl.signal}:{})});
   if(!res.ok)throw Object.assign(Error('HTTP '+res.status),{code:res.status});
-  return await res.json();
- }finally{clearTimeout(timeout)}
+  let data;
+  try{data=await res.json()}catch{throw Error('返回非数据页面')}
+  if(path==='?history=1'?!Array.isArray(data):!Number.isSafeInteger(data?.rev))throw Error('返回格式异常');
+  return data;
+ };
+ try{return await Promise.race([task(),timeout])}finally{clearTimeout(timer)}
+}
+async function request(path='',body=null){
+ const errors=[];
+ const first=preferred;
+ for(const url of [first,first===API?relay:API]){
+  try{
+   const value=await tryRoute(url,path,body,errors.length?10000:body?7000:4000);
+   if(preferred!==url||!connectedVia){
+    try{localStorage.setItem('kitchen:route',url===relay?'2':'1')}catch{}
+   }
+   preferred=url;
+   connectedVia=url===relay?'备用线路':'直连';
+   return value;
+  }catch(e){
+   if([400,409,413].includes(e.code))throw e;
+   const msg=e.code?'HTTP '+e.code:['返回非数据页面','超时','返回格式异常'].includes(e.message)?e.message:'网络不可达';
+   errors.push((url===relay?'备用':'直连')+' '+msg);
+  }
+ }
+ throw Object.assign(Error('连接失败'),{routes:errors.join('，')});
 }
 function focused(){return !!document.activeElement?.closest?.('.item')}
 function redraw(){
@@ -382,13 +415,13 @@ async function sync(force=false){
   }
   online=true;warn('');persist();
   if(ops(base.items,items).length){status('待同步');setTimeout(()=>sync(),100)}
-  else status('已同步 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+  else status('已同步 · '+connectedVia+' · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
  }catch(e){
   online=false;
   if(e.code===409)return stuck();
   if([400,413].includes(e.code)){blocked=true;persist();status('数据未提交');warn('请记录未同步的修改，刷新后检查条目数量和金额。');return}
   status('未连接 · 自动重试');
-  warn('共享服务暂不可达'+(e.code?'（'+e.code+'）':'')+'。请勿清除微信缓存。');
+  warn((e.routes||'同步数据异常')+'。请切换网络后点刷新，保留原浏览器缓存。');
  }finally{busy=false}
 }
 function restoreVersion(xs){
@@ -449,8 +482,10 @@ render();
 if(blocked)stuck();else sync(true);
 setInterval(()=>{if(!document.hidden)sync()},5500);
 window.addEventListener('online',()=>sync(true));
+window.addEventListener('pageshow',e=>{if(e.persisted)sync(true)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden||out||ops(base.items,items).length)sync()});
 </script>
 </body>
 </html>
+
 
